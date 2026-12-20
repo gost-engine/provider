@@ -79,12 +79,17 @@ extern const GOST_SBOX Gost28147_TC26ParamSetZ;
 
 /* Set S-blocks into context */
 void gost_init(gost_ctx *c, const GOST_SBOX *b);
-/* Set key into context */
-void gost_key(gost_ctx *c, const byte *k);
+/*
+ * Set key into context. Returns 0 if there are no random bytes for a new key
+ * mask: the key is set and gives right results, but with the previous mask
+ * (no mask in a new context). It is an error for a key of the user; inside of
+ * a message, where the previous mask is random, the change of the key goes on.
+ */
+int gost_key(gost_ctx *c, const byte *k);
 /* Set key into context without key mask */
 void gost_key_nomask(gost_ctx *c, const byte *k);
-/* Set key into context */
-void magma_key(gost_ctx *c, const byte *k);
+/* Set key into context, returns 0 as gost_key() does */
+int magma_key(gost_ctx *c, const byte *k);
 /* Clean up context */
 void gost_destroy(gost_ctx *c);
 /* Drop the unused key masks of c, a copy of another context */

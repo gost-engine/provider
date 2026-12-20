@@ -715,7 +715,10 @@ static int magma_mgm_start(GOST_CIPHER_CTX *ctx)
      * k43/k21); magma_key() alone only sets the masked key words
      * and leaves those tables untouched. */
     gost_init(&ctx->ks.magma, param->sblock);
-    magma_key(&ctx->ks.magma, gost_mgm_active_key(ctx));
+    if (!magma_key(&ctx->ks.magma, gost_mgm_active_key(ctx))) {
+        GOST_error(GOST_R_RNG_ERROR);
+        return OSSL_ERR;
+    }
 
     if (magma_mgm_setiv(&ctx->mgm, ctx->nonce, MAGMA_BLOCK_SIZE) != OSSL_OK) {
         GOST_error(GOST_R_INVALID_IV_LENGTH);

@@ -361,7 +361,10 @@ static int gost_ctx_set_key(GOST_CIPHER_CTX *ctx,
     if (key == NULL || keylen != ctx->alg->keylen)
         return OSSL_ERR;
 
-    gost_key(&ctx->cctx, key);
+    if (!gost_key(&ctx->cctx, key)) {
+        GOST_error(GOST_R_RNG_ERROR);
+        return OSSL_ERR;
+    }
     ctx->key_set = 1;
     return OSSL_OK;
 }

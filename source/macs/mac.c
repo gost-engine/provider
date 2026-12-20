@@ -193,7 +193,10 @@ static int gost_mac_set_key(gost_mac_ctx *ctx, const void *key, size_t keylen)
     if (keylen != GOST_MAC_KEYLEN)
         return OSSL_ERR;
 
-    gost_key(&ctx->cctx, key);
+    if (!gost_key(&ctx->cctx, key)) {
+        GOST_error(GOST_R_RNG_ERROR);
+        return OSSL_ERR;
+    }
     ctx->key_set = 1;
 
     return OSSL_OK;

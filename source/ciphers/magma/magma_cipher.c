@@ -360,7 +360,10 @@ static int gost_ctx_set_key(GOST_CIPHER_CTX *ctx,
     if (key == NULL || keylen != ctx->alg->keylen)
         return OSSL_ERR;
 
-    magma_key(&ctx->cctx, key);
+    if (!magma_key(&ctx->cctx, key)) {
+        GOST_error(GOST_R_RNG_ERROR);
+        return OSSL_ERR;
+    }
     memcpy(ctx->key, ctx->cctx.key, sizeof(ctx->cctx.key));
     memcpy(ctx->raw_key, key, sizeof(ctx->raw_key));
     ctx->key_set = 1;
@@ -612,6 +615,8 @@ static int magma_ctr_acpkm_tlstree(GOST_CIPHER_CTX *ctx, const OSSL_PARAM *p)
         OPENSSL_cleanse(key, sizeof(key));
         return OSSL_ERR;
     }
+    /* A change of the key inside of the connection: without a new mask it
+     * goes on with the previous one, as key meshing does (see gost_key()) */
     magma_key(&ctx->cctx, key);
     OPENSSL_cleanse(key, sizeof(key));
 
@@ -725,7 +730,10 @@ static int gost_cipher_ctx_init(void *vctx, int enc,
          * at init, not from the one ACPKM (RFC 8645) or TLSTREE moved to.
          * The scheduled words are masked with a fresh random mask on every
          * magma_key(), so they can't be compared: just set it again. */
-        magma_key(&ctx->cctx, ctx->raw_key);
+        if (!magma_key(&ctx->cctx, ctx->raw_key)) {
+            GOST_error(GOST_R_RNG_ERROR);
+            return OSSL_ERR;
+        }
     }
 
     if (gost_cipher_set_ctx_params(vctx, params) != OSSL_OK)

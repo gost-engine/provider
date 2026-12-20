@@ -638,10 +638,10 @@ static void gost_key_impl(gost_ctx * c, const byte * k)
 /*
  * Take a new random key mask from the pool, refilled from RAND when empty
  * (gost-engine commit 726381e): a RAND call costs about the same for one
- * mask as for the whole pool. A used mask is not kept in the pool. If RAND
- * fails, the previous mask stays, as it did before the pool.
+ * mask as for the whole pool. A used mask is not kept in the pool. Without
+ * random bytes it returns 0 and the mask does not change.
  */
-static void gost_new_mask(gost_ctx *c)
+static int gost_new_mask(gost_ctx *c)
 {
     unsigned char *masks = (unsigned char *)c->pool.masks;
 
@@ -649,20 +649,23 @@ static void gost_new_mask(gost_ctx *c)
         if (RAND_priv_bytes(masks, sizeof(c->pool.masks)) <= 0) {
             OPENSSL_cleanse(c->pool.masks, sizeof(c->pool.masks));
             c->pool.left = 0;
-            return;
+            return 0;
         }
         c->pool.left = GOST_MASK_POOL;
     }
     c->pool.left--;
     memcpy(c->mask, c->pool.masks + 8 * c->pool.left, sizeof(c->mask));
     OPENSSL_cleanse(c->pool.masks + 8 * c->pool.left, sizeof(c->mask));
+    return 1;
 }
 
 /* Set 256 bit gost89 key into context */
-void gost_key(gost_ctx * c, const byte * k)
+int gost_key(gost_ctx * c, const byte * k)
 {
-    gost_new_mask(c);
+    int ret = gost_new_mask(c);
+
     gost_key_impl(c, k);
+    return ret;
 }
 
 /* Set 256 bit gost89 key into context without key mask */
@@ -673,15 +676,17 @@ void gost_key_nomask(gost_ctx * c, const byte * k)
 }
 
 /* Set 256 bit Magma key into context */
-void magma_key(gost_ctx * c, const byte * k)
+int magma_key(gost_ctx * c, const byte * k)
 {
     int i, j;
-    gost_new_mask(c);
+    int ret = gost_new_mask(c);
+
     for (i = 0, j = 0; i < 8; ++i, j += 4) {
         c->key[i] =
             (k[j + 3] | (k[j + 2] << 8) | (k[j + 1] << 16) | ((word32) k[j] <<
                                                              24))  - c->mask[i];
     }
+    return ret;
 }
 
 /* Retrieve 256-bit magma key from context */

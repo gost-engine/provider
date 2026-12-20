@@ -507,6 +507,15 @@ add_executable(test_gost89 tests/test_gost89.c)
 target_link_libraries(test_gost89 gost_core gost_err)
 add_test(NAME gost89 COMMAND test_gost89)
 
+# Without random numbers for the secrets (RAND_priv_bytes): keys, ciphers,
+# MAC and key transport through the provider, gost_key()/magma_key() and
+# the RFC 4357 key wrap directly (gost_core)
+add_executable(test_rand_failure tests/test_rand_failure.c)
+target_link_libraries(test_rand_failure gost_core gost_err OpenSSL::Crypto)
+add_test(NAME rand-failure-with-provider COMMAND test_rand_failure)
+set_tests_properties(rand-failure-with-provider
+  PROPERTIES ENVIRONMENT "${TEST_ENVIRONMENT_PROVIDER}")
+
 # MGM (Multilinear Galois Mode, Р 1323565.1.026-2019) AEAD known-answer
 # tests through the standard EVP AEAD interface of the provider. Live
 # TLS 1.3 handshakes with MGM suites: test_tls13handshake.
