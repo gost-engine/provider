@@ -25,20 +25,20 @@
 
 /* GCC defines __SANITIZE_ADDRESS__, not all the versions of clang do */
 #if defined(__linux__)
-# if defined(__SANITIZE_ADDRESS__)
-#  define GOST_LSAN
-# elif defined(__has_feature)
-#  if __has_feature(address_sanitizer)
-#   define GOST_LSAN
-#  endif
-# endif
+#if defined(__SANITIZE_ADDRESS__)
+#define GOST_LSAN
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define GOST_LSAN
+#endif
+#endif
 #endif
 
 #ifdef GOST_LSAN
-# include <sanitizer/lsan_interface.h>
-# define GOST_LEAK_CHECK() ((void)__lsan_do_recoverable_leak_check())
+#include <sanitizer/lsan_interface.h>
+#define GOST_LEAK_CHECK() ((void)__lsan_do_recoverable_leak_check())
 #else
-# define GOST_LEAK_CHECK() ((void)0)
+#define GOST_LEAK_CHECK() ((void)0)
 #endif
 
 #endif /* GOST_LSAN_H */
