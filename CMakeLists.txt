@@ -171,34 +171,34 @@ set(GOST_HASH_2012_SOURCE_FILES
 
 set(GOST_GRASSHOPPER_SOURCE_FILES
         source/ciphers/grasshopper/grasshopper.h
-        source/ciphers/grasshopper/grasshopper_core.h
+        source/ciphers/grasshopper/grasshopper_cipher.c
+        source/ciphers/grasshopper/grasshopper_cipher.h
         source/ciphers/grasshopper/grasshopper_core.c
-        source/ciphers/grasshopper/grasshopper_defines.h
+        source/ciphers/grasshopper/grasshopper_core.h
         source/ciphers/grasshopper/grasshopper_defines.c
+        source/ciphers/grasshopper/grasshopper_defines.h
         source/ciphers/grasshopper/grasshopper_galois_precompiled.c
         source/ciphers/grasshopper/grasshopper_math.h
-        source/ciphers/grasshopper/grasshopper_precompiled.h
         source/ciphers/grasshopper/grasshopper_precompiled.c
-        source/ciphers/grasshopper/grasshopper_cipher.h
-        source/ciphers/grasshopper/grasshopper_cipher.c
+        source/ciphers/grasshopper/grasshopper_precompiled.h
         )
 
 set(GOST_ERR_SOURCE_FILES
-        source/errors.c
         include/gost/errors.h
+        source/errors.c
         )
 
 set(GOST_CORE_SOURCE_FILES
-        source/asn1.c
         include/gost/asn1.h
-        source/kdfs/kdf_util.c
-        source/kdfs/kdf_local.h
-        source/ciphers/padding.c
         include/gost/crypto.h
-        source/asymciphers/keyexpimp.c
-        source/kdfs/kdftree.c
         include/gost/kdf.h
         include/gost/keyexpimp.h
+        source/asn1.c
+        source/asymciphers/keyexpimp.c
+        source/ciphers/padding.c
+        source/kdfs/kdf_local.h
+        source/kdfs/kdf_util.c
+        source/kdfs/kdftree.c
         )
 
 # CryptoPro-specific mechanisms (source/cryptopro/, <gost/cryptopro.h>):
@@ -223,12 +223,8 @@ set(GOST_ENCODE_SOURCE_FILES
 # multiplication backends (source/ec/ecckiila/, see README.md there)
 set(GOST_EC_SOURCE_FILES
         include/gost/ec.h
-        source/ec/ec_local.h
-        source/ec/params.c
-        source/ec/keygen.c
-        source/ec/key.c
         source/ec/derive.c
-        source/ec/sign.c
+        source/ec/ec_local.h
         source/ec/ecckiila/ecp_id_GostR3410_2001_CryptoPro_A_ParamSet.c
         source/ec/ecckiila/ecp_id_GostR3410_2001_CryptoPro_B_ParamSet.c
         source/ec/ecckiila/ecp_id_GostR3410_2001_CryptoPro_C_ParamSet.c
@@ -237,6 +233,10 @@ set(GOST_EC_SOURCE_FILES
         source/ec/ecckiila/ecp_id_tc26_gost_3410_2012_512_paramSetA.c
         source/ec/ecckiila/ecp_id_tc26_gost_3410_2012_512_paramSetB.c
         source/ec/ecckiila/ecp_id_tc26_gost_3410_2012_512_paramSetC.c
+        source/ec/key.c
+        source/ec/keygen.c
+        source/ec/params.c
+        source/ec/sign.c
         )
 
 set(GOST_LIB_SOURCE_FILES
@@ -252,37 +252,37 @@ set(GOST_LIB_SOURCE_FILES
         )
 
 set(PROVIDER_SOURCE_FILES
-      source/provider.c
-      source/encode/encoder.c
-      source/encode/decoder.c
-      include/gost/provider.h
-      include/gost/lsan.h
-      source/asymciphers/a_cipher.c
-      source/ciphers/cipher.c
-      source/ciphers/keywrap.c
-      source/ciphers/kexp15.c
-      source/ciphers/cipher_mgm.c
-      source/ciphers/cipher_omac.c
-      source/cryptopro/keybag.c
-      source/cryptopro/keybag_asn1.c
-      source/cryptopro/keybag_asn1.h
-      source/digests/digest.c
-      source/kdfs/kdf.c
-      source/kem/kem.c
-      source/keymgmt/keymgmt.c
-      source/exchange/keyexch.c
-      source/macs/mac.c
-      source/macs/mac_legacy.c
-      source/ciphers/magma/magma_cipher.c
-      source/ciphers/math.c
-      include/gost/math.h
-      source/macs/omac.c
-      source/macs/mac_local.h
-      source/macs/omac_acpkm.c
-      source/signature/signature.c
-      source/tls.c
-      include/gost/tls.h
-      )
+        include/gost/lsan.h
+        include/gost/math.h
+        include/gost/provider.h
+        include/gost/tls.h
+        source/asymciphers/a_cipher.c
+        source/ciphers/cipher.c
+        source/ciphers/cipher_mgm.c
+        source/ciphers/cipher_omac.c
+        source/ciphers/kexp15.c
+        source/ciphers/keywrap.c
+        source/ciphers/magma/magma_cipher.c
+        source/ciphers/math.c
+        source/cryptopro/keybag.c
+        source/cryptopro/keybag_asn1.c
+        source/cryptopro/keybag_asn1.h
+        source/digests/digest.c
+        source/encode/decoder.c
+        source/encode/encoder.c
+        source/exchange/keyexch.c
+        source/kdfs/kdf.c
+        source/kem/kem.c
+        source/keymgmt/keymgmt.c
+        source/macs/mac.c
+        source/macs/mac_legacy.c
+        source/macs/mac_local.h
+        source/macs/omac.c
+        source/macs/omac_acpkm.c
+        source/provider.c
+        source/signature/signature.c
+        source/tls.c
+        )
 
 # Static libraries used only by the "internals" test binaries below
 # (test_ecdhe, test_curves, test_keyexpimp, test_gost89, test_tlstree),
