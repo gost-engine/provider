@@ -178,7 +178,7 @@ parameters.
 
 | Function | OID | Source |
 |---|---|---|
-| VKO_GOSTR3410_2001: key agreement for GOST R 34.10-2001 keys (KARI, key transport, legacy TLS suites) | — | RFC 4357 §5.2 |
+| VKO_GOSTR3410_2001: key agreement for GOST R 34.10-2001 keys (key transport, legacy TLS suites; not KARI, see section 8.3) | — | RFC 4357 §5.2 |
 | VKO_GOSTR3410_2012_256 (`id-tc26-agreement-gost-3410-2012-256`): elliptic curve Diffie-Hellman key agreement | `1.2.643.7.1.1.6.1` | R 50.1.113-2016; RFC 7836 §4.3 |
 | VKO_GOSTR3410_2012_512 (`id-tc26-agreement-gost-3410-2012-512`): elliptic curve Diffie-Hellman key agreement | `1.2.643.7.1.1.6.2` | R 50.1.113-2016; RFC 7836 §4.3 |
 | KEG: derivation of an ephemeral transport key for TLS 1.2 | — | R 1323565.1.020-2020 §6.4.5 |
@@ -308,10 +308,12 @@ record number (short/long, table 11 of the document):
 GOST R 34.10-2012 elliptic curves GC256A/B/C/D and GC512A/B/C (table 17,
 RFC 9367); signature schemes: `gostr34102012_256a/b/c/d` and
 `gostr34102012_512a/b/c` (the document, p. 59; RFC 9367). Each scheme is
-for one curve (RFC 9367, 5.2): a key signs only under the scheme of its
-curve, the curves of RFC 4357 under the schemes of the same curves of
-GOST R 34.10-2012 (the key parameter `tls-sigalg` and the OpenSSL patch,
-`patches/README.md`, group 4).
+for one curve (RFC 9367, 5.2): a GOST R 34.10-2012 key signs only under
+the scheme of its curve; a key on a CryptoPro curve of RFC 4357, which is
+the same curve as one of GOST R 34.10-2012, signs under the scheme of
+that curve (the key parameter `tls-sigalg` and the OpenSSL patch,
+`patches/README.md`, group 4). Keys of GOST R 34.10-2001 are not used in
+TLS 1.3.
 
 ### 7.3 General protocol requirements
 
@@ -418,6 +420,12 @@ official examples of R 1323565.1.025-2019 A.7.1 (ephemeral key, 512 bits,
 Kuznyechik-OMAC) and A.7.2 (static key, 256 bits, Magma)
 (`tests/test_cms_r025.c`) and with a round trip of both schemes
 (`tests/test_cms_kari.c`).
+
+KARI is for GOST R 34.10-2012 keys only. The scheme of RFC 4490 §4.1.1
+for GOST R 34.10-2001 keys (`id-GostR3410-2001-CryptoPro-ESDH`,
+`id-Gost28147-89-None-KeyWrap`, example §9.2) is not supported, neither
+for encryption nor for decryption: such recipients take KTRI
+(section 8.2).
 
 ### 8.4 Content encryption (`contentEncryptionAlgorithm`)
 
