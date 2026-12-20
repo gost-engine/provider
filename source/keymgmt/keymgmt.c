@@ -40,6 +40,14 @@
 #define PARAMSET_NID "paramset_nid"
 
 /*
+ * The name of the only signature scheme of TLS 1.3 that the key may be used
+ * with. It is added by the patches to OpenSSL, libssl checks it if it signs.
+ */
+#ifndef OSSL_PKEY_PARAM_TLS_SIGALG
+# define OSSL_PKEY_PARAM_TLS_SIGALG "tls-sigalg"
+#endif
+
+/*
  * Forward declarations of all generic OSSL_DISPATCH functions, to make sure
  * they are correctly defined further down.  For the algorithm specific ones
  * MAKE_FUNCTIONS() does it for us.
@@ -275,6 +283,7 @@ static const OSSL_PARAM *keymgmt_gettable_params(void *provctx)
         OSSL_PARAM_utf8_string(OSSL_PKEY_PARAM_GROUP_NAME, NULL, 0),
         OSSL_PARAM_utf8_string(OSSL_PKEY_PARAM_MANDATORY_DIGEST, NULL, 0),
         OSSL_PARAM_octet_string(OSSL_PKEY_PARAM_CMS_SIGNATURE_ALGORITHM_ID, NULL, 0),
+        OSSL_PARAM_utf8_string(OSSL_PKEY_PARAM_TLS_SIGALG, NULL, 0),
         OSSL_PARAM_END
     };
     return gettable_params;
@@ -300,6 +309,62 @@ static int keymgmt_get_cms_signature_algorithm_id(const GOST_KEY *key,
     OPENSSL_free(der);
     X509_ALGOR_free(algor);
     return ret;
+}
+
+/*
+ * RFC 9367, 5.2: each signature scheme has its curve. The curves of RFC 4357
+ * have several identifiers. The name is empty for a curve without a scheme.
+ * The parameter is not set for the keys of GOST R 34.10-2001.
+ */
+static int get_tls_sigalg(const GOST_KEY *key, OSSL_PARAM *p)
+{
+    const char *name;
+
+    if ((key->type != NID_id_GostR3410_2012_256
+         && key->type != NID_id_GostR3410_2012_512)
+        || GOST_KEY_get_group(key) == NULL)
+        return 1;
+
+    switch (EC_GROUP_get_curve_name(GOST_KEY_get_group(key))) {
+    case NID_id_tc26_gost_3410_2012_256_paramSetA:
+        name = "gostr34102012_256a";
+        break;
+
+    case NID_id_tc26_gost_3410_2012_256_paramSetB:
+    case NID_id_GostR3410_2001_CryptoPro_A_ParamSet:
+    case NID_id_GostR3410_2001_CryptoPro_XchA_ParamSet:
+        name = "gostr34102012_256b";
+        break;
+
+    case NID_id_tc26_gost_3410_2012_256_paramSetC:
+    case NID_id_GostR3410_2001_CryptoPro_B_ParamSet:
+        name = "gostr34102012_256c";
+        break;
+
+    case NID_id_tc26_gost_3410_2012_256_paramSetD:
+    case NID_id_GostR3410_2001_CryptoPro_C_ParamSet:
+    case NID_id_GostR3410_2001_CryptoPro_XchB_ParamSet:
+        name = "gostr34102012_256d";
+        break;
+
+    case NID_id_tc26_gost_3410_2012_512_paramSetA:
+        name = "gostr34102012_512a";
+        break;
+
+    case NID_id_tc26_gost_3410_2012_512_paramSetB:
+        name = "gostr34102012_512b";
+        break;
+
+    case NID_id_tc26_gost_3410_2012_512_paramSetC:
+        name = "gostr34102012_512c";
+        break;
+
+    default:
+        name = "";
+        break;
+    }
+
+    return OSSL_PARAM_set_utf8_string(p, name);
 }
 
 static int keymgmt_get_params(void *keydata, OSSL_PARAM params[])
@@ -369,6 +434,10 @@ static int keymgmt_get_params(void *keydata, OSSL_PARAM params[])
 
     p = OSSL_PARAM_locate(params, OSSL_PKEY_PARAM_CMS_SIGNATURE_ALGORITHM_ID);
     if (p != NULL && !keymgmt_get_cms_signature_algorithm_id(key, p))
+        return OSSL_ERR;
+
+    p = OSSL_PARAM_locate(params, OSSL_PKEY_PARAM_TLS_SIGALG);
+    if (p != NULL && !get_tls_sigalg(key, p))
         return OSSL_ERR;
 
     return OSSL_OK;

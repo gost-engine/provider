@@ -650,6 +650,14 @@ add_test(NAME tls13handshake-with-provider COMMAND test_tls13handshake)
 set_tests_properties(tls13handshake-with-provider
   PROPERTIES ENVIRONMENT "${TEST_ENVIRONMENT_PROVIDER}")
 
+# TLS 1.3: the signature scheme is the one for the curve of the key
+# (RFC 9367, 5.2), the "tls-sigalg" parameter of the key and the patch
+add_executable(test_tls13_sigalg tests/test_tls13_sigalg.c)
+target_link_libraries(test_tls13_sigalg OpenSSL::Crypto OpenSSL::SSL)
+add_test(NAME tls13-sigalg-with-provider COMMAND test_tls13_sigalg)
+set_tests_properties(tls13-sigalg-with-provider
+  PROPERTIES ENVIRONMENT "${TEST_ENVIRONMENT_PROVIDER}")
+
 if(NOT SKIP_PERL_TESTS)
     execute_process(COMMAND perl -MTest2::V0 -e ""
        ERROR_QUIET RESULT_VARIABLE MISSING_TEST2_V0)

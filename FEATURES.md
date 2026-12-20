@@ -307,7 +307,11 @@ record number (short/long, table 11 of the document):
 `..._KUZNYECHIK_MGM_S`, `..._MAGMA_MGM_S`. Key agreement groups:
 GOST R 34.10-2012 elliptic curves GC256A/B/C/D and GC512A/B/C (table 17,
 RFC 9367); signature schemes: `gostr34102012_256a/b/c/d` and
-`gostr34102012_512a/b/c` (the document, p. 59; RFC 9367).
+`gostr34102012_512a/b/c` (the document, p. 59; RFC 9367). Each scheme is
+for one curve (RFC 9367, 5.2): a key signs only under the scheme of its
+curve, the curves of RFC 4357 under the schemes of the same curves of
+GOST R 34.10-2012 (the key parameter `tls-sigalg` and the OpenSSL patch,
+`patches/README.md`, group 4).
 
 ### 7.3 General protocol requirements
 

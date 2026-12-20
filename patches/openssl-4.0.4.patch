@@ -2623,7 +2623,7 @@ index 59bf34b..0bf9f68 100644
      ret = 1;
  err:
 diff --git a/ssl/t1_lib.c b/ssl/t1_lib.c
-index 433645c..a21b030 100644
+index 433645c..88e8693 100644
 --- a/ssl/t1_lib.c
 +++ b/ssl/t1_lib.c
 @@ -212,6 +212,8 @@ static const unsigned char ecformats_all[] = {
@@ -2708,6 +2708,43 @@ index 433645c..a21b030 100644
  
      /* Finally see if security callback allows it */
      secbits = sigalg_security_bits(SSL_CONNECTION_GET_CTX(s), lu);
+@@ -4775,6 +4804,27 @@ static int is_cert_usable(SSL_CONNECTION *s, const SIGALG_LOOKUP *sig, X509 *x,
+     return check_cert_usable(s, sig, x, pkey);
+ }
+ 
++/*
++ * A provider may have several signature algorithms for a type of key, with
++ * different curves for example. Check whether lu is the one of this key, if the
++ * provider names it.
++ */
++static int is_sigalg_of_key(const EVP_PKEY *pkey, const SIGALG_LOOKUP *lu)
++{
++    char name[80];
++    int ret = 1;
++
++    if (EVP_PKEY_get0_provider(pkey) == NULL)
++        return 1;
++
++    ERR_set_mark();
++    if (EVP_PKEY_get_utf8_string_param(pkey, OSSL_PKEY_PARAM_TLS_SIGALG,
++            name, sizeof(name), NULL))
++        ret = strcmp(name, lu->name) == 0;
++    ERR_pop_to_mark();
++    return ret;
++}
++
+ /*
+  * Find a signature scheme that works with the supplied certificate |x| and key
+  * |pkey|. |x| and |pkey| may be NULL in which case we additionally look at our
+@@ -4819,6 +4869,8 @@ static const SIGALG_LOOKUP *find_sig_alg(SSL_CONNECTION *s, X509 *x,
+             /* validate that key is large enough for the signature algorithm */
+             if (!rsa_pss_check_min_key_size(sctx, tmppkey, lu))
+                 continue;
++        } else if (!is_sigalg_of_key(tmppkey, lu)) {
++            continue;
+         }
+         break;
+     }
 diff --git a/ssl/t1_trce.c b/ssl/t1_trce.c
 index 4cafdba..169d195 100644
 --- a/ssl/t1_trce.c
@@ -2799,7 +2836,7 @@ index 65dc21e..aa359df 100644
                  /* CHACHA20P-POLY1305 */
                  *taglen = EVP_CHACHAPOLY_TLS_TAG_LEN;
 diff --git a/util/perl/OpenSSL/paramnames.pm b/util/perl/OpenSSL/paramnames.pm
-index 425e8dd..a528970 100644
+index 425e8dd..6e323ff 100644
 --- a/util/perl/OpenSSL/paramnames.pm
 +++ b/util/perl/OpenSSL/paramnames.pm
 @@ -27,6 +27,7 @@ my %params = (
@@ -2837,7 +2874,15 @@ index 425e8dd..a528970 100644
      'OSSL_DIGEST_PARAM_PAD_TYPE' =>     "pad-type",     # uint
      'OSSL_DIGEST_PARAM_MICALG' =>       "micalg",       # utf8 string
      'OSSL_DIGEST_PARAM_BLOCK_SIZE' =>   "blocksize",    # size_t
-@@ -333,6 +344,7 @@ my %params = (
+@@ -313,6 +324,7 @@ my %params = (
+     'OSSL_PKEY_PARAM_PROPERTIES' =>          '*OSSL_ALG_PARAM_PROPERTIES',
+     'OSSL_PKEY_PARAM_DEFAULT_DIGEST' =>      "default-digest",# utf8 string
+     'OSSL_PKEY_PARAM_MANDATORY_DIGEST' =>    "mandatory-digest",# utf8 string
++    'OSSL_PKEY_PARAM_TLS_SIGALG' =>          "tls-sigalg",# utf8 string
+     'OSSL_PKEY_PARAM_PAD_MODE' =>            "pad-mode",
+     'OSSL_PKEY_PARAM_DIGEST_SIZE' =>         "digest-size",
+     'OSSL_PKEY_PARAM_MASKGENFUNC' =>         "mgf",
+@@ -333,6 +345,7 @@ my %params = (
      'OSSL_PKEY_PARAM_ALGORITHM_ID' =>        '*OSSL_ALG_PARAM_ALGORITHM_ID',
      'OSSL_PKEY_PARAM_ALGORITHM_ID_PARAMS' => '*OSSL_ALG_PARAM_ALGORITHM_ID_PARAMS',
      'OSSL_PKEY_PARAM_CMS_RI_TYPE' =>         "ri-type", # integer
