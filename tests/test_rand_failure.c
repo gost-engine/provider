@@ -208,32 +208,34 @@ static void test_cipher_reinit(const char *name)
     printf("%s, new message: passed\n", name);
 }
 
-static int mac(EVP_MAC *m, unsigned char *out)
+/* The length of the MAC, 0 if it fails */
+static size_t mac(EVP_MAC *m, unsigned char *out, size_t outsize)
 {
     EVP_MAC_CTX *ctx = EVP_MAC_CTX_new(m);
-    size_t len;
-    int ret;
+    size_t len = 0;
 
     T(ctx);
-    ret = EVP_MAC_init(ctx, key, sizeof(key), NULL) > 0
-        && EVP_MAC_update(ctx, plain, sizeof(plain)) > 0
-        && EVP_MAC_final(ctx, out, &len, EVP_MAC_CTX_get_mac_size(ctx)) > 0;
+    if (EVP_MAC_init(ctx, key, sizeof(key), NULL) <= 0
+        || EVP_MAC_update(ctx, plain, sizeof(plain)) <= 0
+        || EVP_MAC_final(ctx, out, &len, outsize) <= 0)
+        len = 0;
     EVP_MAC_CTX_free(ctx);
-    return ret;
+    return len;
 }
 
 static void test_mac(const char *name)
 {
     EVP_MAC *m = EVP_MAC_fetch(NULL, name, NULL);
     unsigned char out[8], out2[8];
+    size_t len;
 
     T(m);
-    T(mac(m, out));
+    T((len = mac(m, out, sizeof(out))) > 0);
     stop_private();
-    T(!mac(m, out2));
+    T(mac(m, out2, sizeof(out2)) == 0);
     start_private();
-    T(mac(m, out2));
-    T(memcmp(out, out2, sizeof(out)) == 0);
+    T(mac(m, out2, sizeof(out2)) == len);
+    T(memcmp(out, out2, len) == 0);
 
     EVP_MAC_free(m);
     ERR_clear_error();
