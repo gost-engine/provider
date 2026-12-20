@@ -416,7 +416,7 @@ static int internal_mask_priv_key(const EC_GROUP *group,
         goto done;
 
     do {
-        if (!BN_rand_range(m, q))
+        if (!BN_priv_rand_range(m, q))
             goto done;
     } while (BN_is_zero(m));
 

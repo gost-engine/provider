@@ -21,6 +21,9 @@
  * gost_key()/magma_key() and the key wrap of RFC 4357 directly (gost_core):
  * a new context, a context after gost_destroy(), the pool of masks used up
  * during the changes of the key.
+ *
+ * The other secrets come from the private generator too: the keys, the
+ * mask of a private key written masked, the content encryption key of KEM.
  */
 
 #include <stdio.h>
@@ -274,6 +277,57 @@ static void test_key_transport(const char *algo, const char *paramset)
     printf("%s, key transport: passed\n", algo);
 }
 
+/* The masked private key (GOST_PK_FORMAT=MASK): the mask is a secret */
+static void test_masked_key(const char *algo, const char *paramset)
+{
+    EVP_PKEY *pkey;
+    unsigned char *der = NULL;
+
+    T(pkey = generate(algo, paramset));
+    T(setenv("GOST_PK_FORMAT", "MASK", 1) == 0);
+    stop_private();
+    T(i2d_PrivateKey(pkey, &der) <= 0);
+    start_private();
+    T(i2d_PrivateKey(pkey, &der) > 0);
+    T(unsetenv("GOST_PK_FORMAT") == 0);
+
+    OPENSSL_free(der);
+    EVP_PKEY_free(pkey);
+    ERR_clear_error();
+    printf("%s, masked private key: passed\n", algo);
+}
+
+/*
+ * KEM: the content encryption key is a secret. With the key of the sender
+ * no ephemeral key is generated, and Kuznyechik has no key mask: only the
+ * CEK needs the generator.
+ */
+static void test_kem(const char *algo, const char *paramset)
+{
+    EVP_PKEY *pkey, *auth;
+    EVP_PKEY_CTX *ctx;
+    unsigned char ct[512], secret[64];
+    size_t ctlen = sizeof(ct), secretlen = sizeof(secret);
+
+    T(pkey = generate(algo, paramset));
+    T(auth = generate(algo, paramset));
+    T(ctx = EVP_PKEY_CTX_new_from_pkey(NULL, pkey, NULL));
+    T(EVP_PKEY_auth_encapsulate_init(ctx, auth, NULL) > 0);
+    T(EVP_PKEY_CTX_set_kem_op(ctx, "kuznyechik-ctr") > 0);
+    stop_private();
+    T(EVP_PKEY_encapsulate(ctx, ct, &ctlen, secret, &secretlen) <= 0);
+    start_private();
+    ctlen = sizeof(ct);
+    secretlen = sizeof(secret);
+    T(EVP_PKEY_encapsulate(ctx, ct, &ctlen, secret, &secretlen) > 0);
+
+    EVP_PKEY_CTX_free(ctx);
+    EVP_PKEY_free(auth);
+    EVP_PKEY_free(pkey);
+    ERR_clear_error();
+    printf("%s, KEM: passed\n", algo);
+}
+
 /* 1 if c holds the GOST 28147-89 key k */
 static int has_key(const gost_ctx *c, const unsigned char *k)
 {
@@ -374,6 +428,8 @@ int main(void)
     test_cipher_reinit("magma-ctr");
     test_mac("gost-mac");
     test_key_transport("gost2001", "A");
+    test_masked_key("gost2012_256", "A");
+    test_kem("gost2012_256", "A");
     test_gost_key();
     return 0;
 }

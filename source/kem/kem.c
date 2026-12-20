@@ -469,7 +469,7 @@ static int gost_kem_encapsulate(void *vctx,
         ctx->ukm_len = ctx->alg->ukm_len;
     }
 
-    if (RAND_bytes(cek, sizeof(cek)) <= 0) {
+    if (RAND_priv_bytes(cek, sizeof(cek)) <= 0) {
         GOST_error(GOST_R_RNG_ERROR);
         return OSSL_ERR;
     }
