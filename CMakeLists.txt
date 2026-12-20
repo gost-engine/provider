@@ -256,6 +256,7 @@ set(PROVIDER_SOURCE_FILES
       source/encode/encoder.c
       source/encode/decoder.c
       include/gost/provider.h
+      include/gost/lsan.h
       source/asymciphers/a_cipher.c
       source/ciphers/cipher.c
       source/ciphers/keywrap.c

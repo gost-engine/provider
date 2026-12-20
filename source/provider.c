@@ -15,6 +15,7 @@
 #include <gost/errors.h>
 #include <gost/cryptopro.h>
 #include <gost/ec.h>
+#include <gost/lsan.h>
 #include <gost/provider.h>
 #include <gost/tls.h>
 
@@ -64,6 +65,12 @@ static void gost_provider_ctx_free(void *provctx)
         GOST_err_detach(ctx->handle);
         OPENSSL_clear_free(ctx, sizeof(*ctx));
     }
+}
+
+static void gost_teardown(void *provctx)
+{
+    gost_provider_ctx_free(provctx);
+    GOST_LEAK_CHECK();
 }
 
 /* Parameters we provide to the core */
@@ -178,7 +185,7 @@ static int register_gost_pbe(void)
  * ======================================================================== */
 
 static const OSSL_DISPATCH gost_dispatch_table[] = {
-    { OSSL_FUNC_PROVIDER_TEARDOWN, (void (*)(void))gost_provider_ctx_free },
+    { OSSL_FUNC_PROVIDER_TEARDOWN, (void (*)(void))gost_teardown },
     { OSSL_FUNC_PROVIDER_GETTABLE_PARAMS, (void (*)(void))gost_gettable_params },
     { OSSL_FUNC_PROVIDER_GET_PARAMS, (void (*)(void))gost_get_params },
     { OSSL_FUNC_PROVIDER_QUERY_OPERATION, (void (*)(void))gost_query },
