@@ -31,14 +31,14 @@
 
 #define grasshopper_encrypt(ctx, in, out) \
     grasshopper_encrypt_block(&ctx->cctx.encrypt_round_keys, \
-                              (const unsigned char *)(in), \
-                              (unsigned char *)(out), \
+                              (grasshopper_w128_t *)(in), \
+                              (grasshopper_w128_t *)(out), \
                               &ctx->cctx.buffer)
 
 #define grasshopper_decrypt(ctx, in, out) \
     grasshopper_decrypt_block(&ctx->cctx.decrypt_round_keys, \
-                              (const unsigned char *)(in), \
-                              (unsigned char *)(out), \
+                              (grasshopper_w128_t *)(in), \
+                              (grasshopper_w128_t *)(out), \
                               &ctx->cctx.buffer)
 
 
@@ -605,7 +605,10 @@ static int gost_grasshopper_set_key(GRASSHOPPER_CIPHER_CTX *ctx,
         return OSSL_ERR;
 
     /* schedule key */
-    memcpy(ctx->cctx.key.k.b, key, sizeof(ctx->cctx.key.k.b));
+    grasshopper_copy128(&ctx->cctx.key.k.k[0],
+                        (const grasshopper_w128_t *)(key));
+    grasshopper_copy128(&ctx->cctx.key.k.k[1],
+                        (const grasshopper_w128_t *)(key + 16));
 
     grasshopper_set_encrypt_key(&ctx->cctx.encrypt_round_keys, &ctx->cctx.key);
     /* Only ECB and CBC ever run the block cipher backwards; CTR(-ACPKM),
@@ -960,7 +963,10 @@ static int grasshopper_ctr_update(void *cctx,
         grasshopper_encrypt(ctx, iv, buf);
         ctr_inc(iv, GRASSHOPPER_BLOCK_SIZE);
 
-        grasshopper_xor128_bytes(out, in, buf);
+        grasshopper_copy128((grasshopper_w128_t *)out,
+                            (grasshopper_w128_t *)in);
+        grasshopper_append128((grasshopper_w128_t *)out,
+                              (grasshopper_w128_t *)buf);
         
         in += GRASSHOPPER_BLOCK_SIZE;
         out += GRASSHOPPER_BLOCK_SIZE;
@@ -1034,7 +1040,8 @@ static int grasshopper_cbc_encrypt(GRASSHOPPER_CIPHER_CTX *ctx,
             buf[i] = *in;
         }
         if (i == GRASSHOPPER_BLOCK_SIZE) {
-            grasshopper_xor128_bytes(iv, iv, buf);
+            grasshopper_append128((grasshopper_w128_t *)iv,
+                                (const grasshopper_w128_t *)buf);
             grasshopper_encrypt(ctx, iv, out);
             memcpy(iv, out, GRASSHOPPER_BLOCK_SIZE);
             out += GRASSHOPPER_BLOCK_SIZE;
@@ -1047,7 +1054,8 @@ static int grasshopper_cbc_encrypt(GRASSHOPPER_CIPHER_CTX *ctx,
 
     while (inl >= GRASSHOPPER_BLOCK_SIZE) {
 
-        grasshopper_xor128_bytes(iv, iv, in);
+        grasshopper_append128((grasshopper_w128_t *)iv,
+                              (const grasshopper_w128_t *)in);
         grasshopper_encrypt(ctx, iv, out);
         memcpy(iv, out, GRASSHOPPER_BLOCK_SIZE);
 
@@ -1101,7 +1109,8 @@ static int grasshopper_cbc_decrypt(GRASSHOPPER_CIPHER_CTX *ctx,
         }
         if (i == GRASSHOPPER_BLOCK_SIZE && inl > 0) {
             grasshopper_decrypt(ctx, ctx->buf, out);
-            grasshopper_xor128_bytes(out, out, iv);
+            grasshopper_append128((grasshopper_w128_t *)out,
+                                  (grasshopper_w128_t *)iv);
             memcpy(iv, buf, GRASSHOPPER_BLOCK_SIZE);
             out += GRASSHOPPER_BLOCK_SIZE;
             ctx->count = 0;
@@ -1119,7 +1128,8 @@ static int grasshopper_cbc_decrypt(GRASSHOPPER_CIPHER_CTX *ctx,
     while (inl >= REST_SIZE) {
         memcpy(tmp, in, GRASSHOPPER_BLOCK_SIZE);
         grasshopper_decrypt(ctx, in, out);
-        grasshopper_xor128_bytes(out, out, iv);
+        grasshopper_append128((grasshopper_w128_t *)out,
+                              (grasshopper_w128_t *)iv);
         memcpy(iv, tmp, GRASSHOPPER_BLOCK_SIZE);
 
         in += GRASSHOPPER_BLOCK_SIZE;
@@ -1188,7 +1198,8 @@ static int grasshopper_cbc_final_encrypt(GRASSHOPPER_CIPHER_CTX *ctx,
         return OSSL_ERR;
 
     /* encrypt padded block */
-    grasshopper_xor128_bytes(ctx->iv, ctx->iv, ctx->buf);
+    grasshopper_append128((grasshopper_w128_t *)ctx->iv,
+                          (const grasshopper_w128_t *)ctx->buf);
     grasshopper_encrypt(ctx, ctx->iv, out);
     memcpy(ctx->iv, out, GRASSHOPPER_BLOCK_SIZE);
     ctx->count = 0;
@@ -1216,7 +1227,8 @@ static int grasshopper_cbc_final_decrypt(GRASSHOPPER_CIPHER_CTX *ctx,
 
     /* decrypt buffer block */
     grasshopper_decrypt(ctx, ctx->buf, out);
-    grasshopper_xor128_bytes(out, out, ctx->iv);
+    grasshopper_append128((grasshopper_w128_t *)out,
+                          (grasshopper_w128_t *)ctx->iv);
     memcpy(ctx->iv, ctx->buf, GRASSHOPPER_BLOCK_SIZE);
 
     /* remove padding */

@@ -88,44 +88,34 @@ void grasshopper_set_decrypt_key(grasshopper_round_keys_t* subkeys, const grassh
     grasshopper_zero128(&buffer);
 }
 
-/*
- * The rounds run on an aligned local block: source and target are caller
- * buffers (user data, IVs) without the alignment of grasshopper_w128_t.
- */
-void grasshopper_encrypt_block(grasshopper_round_keys_t* subkeys, const unsigned char* source,
-                               unsigned char* target, grasshopper_w128_t* buffer) {
-    grasshopper_w128_t x;
-    int i;
-
-    memcpy(&x, source, sizeof(x));
+void grasshopper_encrypt_block(grasshopper_round_keys_t* subkeys, grasshopper_w128_t* source,
+                               grasshopper_w128_t* target, grasshopper_w128_t* buffer) {
+	int i;
+    grasshopper_copy128(target, source);
 
     for (i = 0; i < 9; i++) {
-        grasshopper_append128(&x, &subkeys->k[i]);
-        grasshopper_append128multi(buffer, &x, grasshopper_pil_enc128);
+        grasshopper_append128(target, &subkeys->k[i]);
+        grasshopper_append128multi(buffer, target, grasshopper_pil_enc128);
     }
 
-    grasshopper_append128(&x, &subkeys->k[9]);
-    memcpy(target, &x, sizeof(x));
+    grasshopper_append128(target, &subkeys->k[9]);
 }
 
-void grasshopper_decrypt_block(grasshopper_round_keys_t* subkeys, const unsigned char* source,
-                               unsigned char* target, grasshopper_w128_t* buffer) {
-    grasshopper_w128_t x;
-    int i;
+void grasshopper_decrypt_block(grasshopper_round_keys_t* subkeys, grasshopper_w128_t* source,
+                               grasshopper_w128_t* target, grasshopper_w128_t* buffer) {
+	int i;
+    grasshopper_copy128(target, source);
 
-    memcpy(&x, source, sizeof(x));
-
-    grasshopper_append128multi(buffer, &x, grasshopper_l_dec128);
+    grasshopper_append128multi(buffer, target, grasshopper_l_dec128);
 
     for (i = 9; i > 1; i--) {
-        grasshopper_append128(&x, &subkeys->k[i]);
-        grasshopper_append128multi(buffer, &x, grasshopper_pil_dec128);
+        grasshopper_append128(target, &subkeys->k[i]);
+        grasshopper_append128multi(buffer, target, grasshopper_pil_dec128);
     }
 
-    grasshopper_append128(&x, &subkeys->k[1]);
-    grasshopper_convert128(&x, grasshopper_pi_inv);
-    grasshopper_append128(&x, &subkeys->k[0]);
-    memcpy(target, &x, sizeof(x));
+    grasshopper_append128(target, &subkeys->k[1]);
+    grasshopper_convert128(target, grasshopper_pi_inv);
+    grasshopper_append128(target, &subkeys->k[0]);
 }
 
 #if defined(__cplusplus)

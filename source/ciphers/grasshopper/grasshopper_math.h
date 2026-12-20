@@ -59,56 +59,33 @@ extern "C" {
 #define GRASSHOPPER_ACCESS_128_VALUE GRASSHOPPER_ACCESS_128_VALUE_64
 #endif
 
+/*
+ * The blocks may be data of the caller with any alignment, so x, y, from and
+ * to are only accessed as bytes or with memcpy(). Compilers make the same
+ * loads and stores of it as of plain assignments, where the CPU allows that.
+ */
 static GRASSHOPPER_INLINE void grasshopper_zero128(grasshopper_w128_t* x) {
-#if(GRASSHOPPER_BITS == 8 || GRASSHOPPER_BITS == 16)
-    memset(x, 0, sizeof(*x));
-#else
-		int i;
-    for (i = 0; i < GRASSHOPPER_BIT_PARTS; i++) {
-        GRASSHOPPER_ACCESS_128_VALUE(*x, i) = 0;
-    }
-#endif
+    memset((uint8_t*)x, 0, sizeof(grasshopper_w128_t));
 }
 
+// to & from can be the same block
 static GRASSHOPPER_INLINE void grasshopper_copy128(grasshopper_w128_t* to, const grasshopper_w128_t* from) {
-#if(GRASSHOPPER_BITS == 8 || GRASSHOPPER_BITS == 16)
-    memcpy(to, from, sizeof(*to));
-#else
-		int i;
-    for (i = 0; i < GRASSHOPPER_BIT_PARTS; i++) {
-        GRASSHOPPER_ACCESS_128_VALUE(*to, i) = GRASSHOPPER_ACCESS_128_VALUE(*from, i);
-    }
-#endif
+    grasshopper_w128_t t;
+
+    memcpy(&t, (const uint8_t*)from, sizeof(t));
+    memcpy((uint8_t*)to, &t, sizeof(t));
 }
 
 static GRASSHOPPER_INLINE void grasshopper_append128(grasshopper_w128_t* x, const grasshopper_w128_t* y) {
-		int i;
-#ifdef STRICT_ALIGNMENT
-    for (i = 0; i < 16; i++) {
-        GRASSHOPPER_ACCESS_128_VALUE_8(*x, i) ^= GRASSHOPPER_ACCESS_128_VALUE_8(*y, i);
-    }
-#else
+    grasshopper_w128_t a, b;
+    int i;
+
+    memcpy(&a, (const uint8_t*)x, sizeof(a));
+    memcpy(&b, (const uint8_t*)y, sizeof(b));
     for (i = 0; i < GRASSHOPPER_BIT_PARTS; i++) {
-        GRASSHOPPER_ACCESS_128_VALUE(*x, i) ^= GRASSHOPPER_ACCESS_128_VALUE(*y, i);
+        GRASSHOPPER_ACCESS_128_VALUE(a, i) ^= GRASSHOPPER_ACCESS_128_VALUE(b, i);
     }
-#endif
-}
-
-/*
- * out = a ^ b on 16-byte buffers of any alignment (a, b and out may be the
- * same buffer). The grasshopper_w128_t functions above require aligned
- * blocks: accessing a member through a misaligned grasshopper_w128_t
- * pointer is undefined, even byte by byte. memcpy() into locals compiles
- * to unaligned loads and stores.
- */
-static GRASSHOPPER_INLINE void grasshopper_xor128_bytes(unsigned char *out, const unsigned char *a,
-                                                        const unsigned char *b) {
-    grasshopper_w128_t x, y;
-
-    memcpy(&x, a, sizeof(x));
-    memcpy(&y, b, sizeof(y));
-    grasshopper_append128(&x, &y);
-    memcpy(out, &x, sizeof(x));
+    memcpy((uint8_t*)x, &a, sizeof(a));
 }
 
 static GRASSHOPPER_INLINE void grasshopper_plus128(grasshopper_w128_t* result, const grasshopper_w128_t* x,
@@ -120,10 +97,12 @@ static GRASSHOPPER_INLINE void grasshopper_plus128(grasshopper_w128_t* result, c
 // result & x must be different
 static GRASSHOPPER_INLINE void grasshopper_plus128multi(grasshopper_w128_t* result, const grasshopper_w128_t* x,
                                                     const grasshopper_w128_t array[][256]) {
-		int i;
+    const uint8_t* bytes = (const uint8_t*)x;
+    int i;
+
     grasshopper_zero128(result);
     for (i = 0; i < GRASSHOPPER_MAX_BIT_PARTS; i++) {
-        grasshopper_append128(result, &array[i][GRASSHOPPER_ACCESS_128_VALUE_8(*x, i)]);
+        grasshopper_append128(result, &array[i][bytes[i]]);
     }
 }
 
@@ -134,9 +113,11 @@ static GRASSHOPPER_INLINE void grasshopper_append128multi(grasshopper_w128_t* re
 }
 
 static GRASSHOPPER_INLINE void grasshopper_convert128(grasshopper_w128_t* x, const uint8_t* array) {
-		int i;
+    uint8_t* bytes = (uint8_t*)x;
+    int i;
+
     for (i = 0; i < GRASSHOPPER_MAX_BIT_PARTS; i++) {
-        GRASSHOPPER_ACCESS_128_VALUE_8(*x, i) = array[GRASSHOPPER_ACCESS_128_VALUE_8(*x, i)];
+        bytes[i] = array[bytes[i]];
     }
 }
 
