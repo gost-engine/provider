@@ -12,6 +12,15 @@ include(GNUInstallDirs)
 # <builddir>/bin, and are never installed.
 option(TESTS "Build the test suite" ON)
 
+# The cross-implementation test against redstarssystems/crypto-gost is
+# opt-in because it requires a separately built Java library JAR and JDK 21.
+option(CROSS_CRYPTO_GOST "Build the optional crypto-gost Java cross-test" OFF)
+set(CRYPTO_GOST_CORE_JAR "" CACHE FILEPATH
+    "Path to crypto-gost-core-0.8.2.jar (required with CROSS_CRYPTO_GOST=ON)")
+if (CROSS_CRYPTO_GOST AND NOT TESTS)
+  message(FATAL_ERROR "CROSS_CRYPTO_GOST requires TESTS=ON")
+endif()
+
 # With TESTS=ON, a plain `cmake --build .` also runs the suite once the
 # build is done (ctest --output-on-failure, per-test results printed to
 # the terminal) and fails the build if a test fails. It re-runs only when
@@ -342,6 +351,41 @@ target_link_libraries(test_gosthash2012 OpenSSL::Crypto)
 add_test(NAME streebog-with-provider COMMAND test_gosthash2012)
 set_tests_properties(streebog-with-provider
  PROPERTIES ENVIRONMENT "${TEST_ENVIRONMENT_PROVIDER}")
+
+if (CROSS_CRYPTO_GOST)
+  if (NOT CRYPTO_GOST_CORE_JAR OR NOT EXISTS "${CRYPTO_GOST_CORE_JAR}")
+    message(FATAL_ERROR
+      "CROSS_CRYPTO_GOST requires -DCRYPTO_GOST_CORE_JAR=<path-to-crypto-gost-core-0.8.2.jar>")
+  endif()
+  find_package(Java 21 REQUIRED COMPONENTS Runtime Development)
+
+  set(CRYPTO_GOST_JAVA_DIR "${CMAKE_CURRENT_BINARY_DIR}/cross_crypto_gost")
+  set(CRYPTO_GOST_JAVA_CLASS "${CRYPTO_GOST_JAVA_DIR}/CrossCryptoGost.class")
+  add_custom_command(
+    OUTPUT "${CRYPTO_GOST_JAVA_CLASS}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CRYPTO_GOST_JAVA_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E chdir "${CRYPTO_GOST_JAVA_DIR}"
+            "${Java_JAR_EXECUTABLE}" xf "${CRYPTO_GOST_CORE_JAR}"
+    COMMAND "${Java_JAVAC_EXECUTABLE}" -encoding UTF-8
+            -classpath "${CRYPTO_GOST_JAVA_DIR}"
+            -d "${CRYPTO_GOST_JAVA_DIR}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/cross_crypto_gost/CrossCryptoGost.java"
+    DEPENDS
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/cross_crypto_gost/CrossCryptoGost.java"
+      "${CRYPTO_GOST_CORE_JAR}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
+    VERBATIM
+    COMMENT "Compiling the crypto-gost Java test bridge")
+  add_custom_target(cross_crypto_gost_java DEPENDS "${CRYPTO_GOST_JAVA_CLASS}")
+
+  add_executable(test_cross_crypto_gost tests/test_cross_crypto_gost.c)
+  target_link_libraries(test_cross_crypto_gost OpenSSL::Crypto)
+  add_dependencies(test_cross_crypto_gost cross_crypto_gost_java)
+  add_test(NAME cross-crypto-gost-with-provider COMMAND test_cross_crypto_gost)
+  set_tests_properties(cross-crypto-gost-with-provider
+    PROPERTIES ENVIRONMENT
+      "${TEST_ENVIRONMENT_PROVIDER};JAVA_PROGRAM=${Java_JAVA_EXECUTABLE};CRYPTO_GOST_CLASSES=${CRYPTO_GOST_JAVA_DIR}")
+endif()
 
 add_executable(test_ciphers tests/test_ciphers.c)
 target_link_libraries(test_ciphers OpenSSL::Crypto)

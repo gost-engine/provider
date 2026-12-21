@@ -1,0 +1,50 @@
+name: crypto-gost cross-test
+
+on:
+    push:
+    pull_request:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    cross-crypto-gost:
+        runs-on: ubuntu-24.04
+        timeout-minutes: 30
+        steps:
+            - name: Check out gost-provider
+              uses: actions/checkout@v5
+
+            - name: Check out crypto-gost v0.8.2
+              uses: actions/checkout@v5
+              with:
+                  repository: redstarssystems/crypto-gost
+                  ref: 64ae40f61a73e49a333f33262283015295254215
+                  path: crypto-gost
+                  persist-credentials: false
+
+            - name: Set up Java 21
+              uses: actions/setup-java@v5
+              with:
+                  distribution: temurin
+                  java-version: '21'
+
+            - name: Build crypto-gost-core
+              working-directory: crypto-gost
+              run: mvn --batch-mode -pl crypto-gost-core -am -Dmaven.test.skip=true package
+
+            - name: Build patched OpenSSL
+              run: PREFIX="$RUNNER_TEMP/openssl-gost" .github/build-openssl.sh
+
+            - name: Configure and build the cross-test
+              run: |
+                cmake -S . -B build \
+                  -DOPENSSL_ROOT_DIR="$RUNNER_TEMP/openssl-gost" \
+                  -DRUN_TESTS=OFF \
+                  -DCROSS_CRYPTO_GOST=ON \
+                  -DCRYPTO_GOST_CORE_JAR="$GITHUB_WORKSPACE/crypto-gost/crypto-gost-core/target/crypto-gost-core-0.8.2.jar"
+                cmake --build build --parallel 2 --target gost_prov test_cross_crypto_gost
+
+            - name: Run the cross-test
+              run: ctest --test-dir build --output-on-failure --no-tests=error -R '^cross-crypto-gost-with-provider$'

@@ -270,3 +270,36 @@ Options:
 
 When cross-compiling without `CMAKE_CROSSCOMPILING_EMULATOR` the tests
 are built but not run.
+
+### Optional Java cross-test
+
+`cross-crypto-gost-with-provider` compares gost-provider's EVP results
+with the independent Java implementation in
+[redstarssystems/crypto-gost](https://github.com/redstarssystems/crypto-gost)
+(the upstream project is also hosted at
+[GitFlic](https://gitflic.ru/project/red-stars-systems/crypto-gost)).
+It covers Streebog, HMAC, Kuznyechik modes and MGM, ACPKM, GOST 34.10-2012
+signatures/key exchange, KExp15, KDF_TREE, and PBKDF2. It also checks
+cross-implementation key encoding and rejects tampered signatures/tags.
+
+The test is opt-in because it needs a JDK 21 and a separately built
+`crypto-gost-core` 0.8.2 JAR; no Java or network dependency is added to a
+normal provider build. Check out the Java project's `v0.8.2` release and
+build the JAR from its root:
+
+```sh
+git clone --branch v0.8.2 https://github.com/redstarssystems/crypto-gost.git
+cd crypto-gost
+mvn -pl crypto-gost-core -am -Dmaven.test.skip=true package
+cd /path/to/gost-provider
+cmake -S . -B build \
+      -DOPENSSL_ROOT_DIR=/path/to/patched/openssl \
+      -DCROSS_CRYPTO_GOST=ON \
+      -DCRYPTO_GOST_CORE_JAR=/path/to/crypto-gost-core/target/crypto-gost-core-0.8.2.jar
+cmake --build build
+ctest --test-dir build -R cross-crypto-gost-with-provider --output-on-failure
+```
+
+The test is registered only when `CROSS_CRYPTO_GOST=ON`; its Java bridge is
+compiled into the build directory against the supplied JAR. The dedicated
+GitHub Actions workflow runs it against crypto-gost v0.8.2 on Linux.
